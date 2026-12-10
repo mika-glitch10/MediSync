@@ -6,6 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from backend.api.expiry import router as expiry_router
 from backend.api.forecast import router as forecast_router
 from backend.api.health import router as core_router
+from backend.api.optimizer import router as optimizer_router
 from backend.config import settings
 from backend.database import Base, engine
 
@@ -33,3 +34,4 @@ app.add_middleware(
 app.include_router(core_router)
 app.include_router(forecast_router)
 app.include_router(expiry_router)
+app.include_router(optimizer_router)

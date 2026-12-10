@@ -188,3 +188,85 @@ class ExpirySummaryOut(BaseModel):
     total_value_at_risk: float
     by_action: dict[str, int]
     pair_risk_scores: list[PairRiskScoreOut]
+
+
+class TransferRecommendationOut(BaseModel):
+    dataset: str
+    rank: int
+    decision_index: int
+    status: str  # proposed | rejected
+    reason_code: str
+    from_facility_id: str
+    from_facility_code: str
+    from_facility_name: str
+    to_facility_id: str
+    to_facility_code: str
+    to_facility_name: str
+    medicine_id: str
+    medicine_code: str
+    medicine_name: str
+    medicine_unit: str
+    criticality: str
+    batch_id: str | None = None
+    batch_number: str | None = None
+    quantity: int
+    reason: str
+    confidence: str
+    transit_days: float | None = None
+    distance_km: float | None = None
+    estimated_arrival_date: date | None = None
+    recipient_stockout_date: date | None = None
+    recipient_days_to_stockout: float | None = None
+    batch_expiry_date: date | None = None
+    days_until_expiry: int | None = None
+    donor_stock_before: int
+    donor_stock_after: int
+    donor_safety_stock: int
+    recipient_stock_before: int
+    recipient_stock_after: int
+    recipient_safety_stock: int
+    arrives_before_stockout: bool
+    arrives_before_expiry: bool
+    respects_safety_stock: bool
+    respects_capacity: bool
+    score: float
+
+
+class ProcurementRecommendationOut(BaseModel):
+    dataset: str
+    facility_id: str
+    facility_code: str
+    facility_name: str
+    medicine_id: str
+    medicine_code: str
+    medicine_name: str
+    medicine_unit: str
+    criticality: str
+    current_stock: int
+    inbound_transfer_qty: int
+    outbound_transfer_qty: int
+    stock_after_transfers: int
+    forecast_daily_demand: float
+    safety_stock_units: int
+    supplier_lead_time_days: int
+    days_of_cover_after_transfers: float | None
+    uncovered_gap_units: int
+    recommended_order_qty: int
+    order_by_date: date
+    urgency: str  # immediate | scheduled
+    estimated_cost: float
+    reason_code: str  # redistribution_shortfall | replenishment
+    reason: str
+    confidence: str
+
+
+class OptimizerPlanOut(BaseModel):
+    dataset: str
+    anchor_date: date
+    safety_stock_days: int
+    proposal_count: int
+    rejected_count: int
+    procurement_count: int
+    proposals: list[TransferRecommendationOut]
+    rejected: list[TransferRecommendationOut]
+    procurement: list[ProcurementRecommendationOut]
