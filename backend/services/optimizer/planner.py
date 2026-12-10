@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import math
 from collections import defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, timedelta
 
 from backend.models.schemas import (
@@ -125,6 +125,12 @@ def build_plan(
 ) -> OptimizerPlanOut:
     """Build ranked transfer proposals, rejected alternatives, and purchase lines."""
     facilities = facilities or []
+    expired_qty: dict[tuple[str, str], int] = defaultdict(int)
+    for batch in batches:
+        if batch.quantity > 0 and _days_until(anchor_date, batch.expiry_date) <= 0:
+            expired_qty[(batch.facility_id, batch.medicine_id)] += int(batch.quantity)
+    pairs = [_without_expired_stock(pair, expired_qty, anchor_date) for pair in pairs]
+
     by_med: dict[str, list[PairInput]] = defaultdict(list)
     for pair in pairs:
         by_med[pair.medicine_id].append(pair)
@@ -408,11 +414,13 @@ def build_plan(
                 if other.facility_id in donor_ids:
                     continue
                 route = transit_map.get((other.facility_id, recipient.facility_id))
-                code = (
-                    ReasonCode.DONOR_BELOW_SAFETY
-                    if other.current_stock <= other.safety_stock_units
-                    else ReasonCode.DONOR_INSIDE_WINDOW
-                )
+                expired = expired_qty.get((other.facility_id, medicine_id), 0)
+                if other.current_stock <= 0 and expired > 0:
+                    code = ReasonCode.BATCH_EXPIRED
+                elif other.current_stock <= other.safety_stock_units:
+                    code = ReasonCode.DONOR_BELOW_SAFETY
+                else:
+                    code = ReasonCode.DONOR_INSIDE_WINDOW
                 reject(
                     _blocked(
                         dataset=dataset,
@@ -460,6 +468,30 @@ def build_plan(
         proposals=proposals,
         rejected=rejected,
         procurement=procurement,
+    )
+
+
+def _without_expired_stock(
+    pair: PairInput,
+    expired_qty: dict[tuple[str, str], int],
+    anchor: date,
+) -> PairInput:
+    """Drop already-expired units from on-hand stock so they cannot cover safety stock."""
+    expired = expired_qty.get((pair.facility_id, pair.medicine_id), 0)
+    if expired <= 0:
+        return pair
+    usable = max(0, int(pair.current_stock) - expired)
+    daily = pair.forecast_daily_demand
+    if usable <= 0 or daily <= 1e-6:
+        days = 0.0 if usable <= 0 else None
+    else:
+        days = round(usable / daily, 1)
+    stockout = None if days is None else anchor + timedelta(days=int(round(days)))
+    return replace(
+        pair,
+        current_stock=usable,
+        days_to_stockout=days,
+        predicted_stockout_date=stockout,
     )
 
 
