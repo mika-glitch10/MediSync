@@ -1,0 +1,258 @@
+import { useEffect, useState } from "react";
+import { Activity, ClipboardList, LayoutDashboard, Pill } from "lucide-react";
+import { api } from "./api";
+import { DashboardView } from "./components/DashboardView";
+import { MedicineDetailView } from "./components/MedicineDetailView";
+import { RecommendationsView } from "./components/RecommendationsView";
+import type {
+  ActiveTab,
+  BatchExpiry,
+  DatasetKey,
+  DatasetSummary,
+  ExpirySummary,
+  Facility,
+  Medicine,
+  OptimizerPlan,
+  PlanExplanation,
+  StockoutForecast,
+} from "./types";
+
+const MULTIPLIERS = [0.75, 1.0, 1.25, 1.5, 2.0];
+
+export function App() {
+  const [tab, setTab] = useState<ActiveTab>("dashboard");
+  const [dataset, setDataset] = useState<DatasetKey>("demo");
+  const [demandMultiplier, setDemandMultiplier] = useState<number>(1.0);
+  const [backendOnline, setBackendOnline] = useState<boolean>(true);
+
+  const [summary, setSummary] = useState<DatasetSummary | null>(null);
+  const [facilities, setFacilities] = useState<Facility[]>([]);
+  const [medicines, setMedicines] = useState<Medicine[]>([]);
+  const [forecasts, setForecasts] = useState<StockoutForecast[]>([]);
+  const [expirySummary, setExpirySummary] = useState<ExpirySummary | null>(null);
+  const [atRiskBatches, setAtRiskBatches] = useState<BatchExpiry[]>([]);
+  const [plan, setPlan] = useState<OptimizerPlan | null>(null);
+  const [planExplanation, setPlanExplanation] = useState<PlanExplanation | null>(null);
+
+  const [selectedFacilityId, setSelectedFacilityId] = useState<string>("");
+  const [selectedMedicineId, setSelectedMedicineId] = useState<string>("");
+  const [recMedicineFilter, setRecMedicineFilter] = useState<string>("all");
+
+  const [loading, setLoading] = useState<boolean>(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    setError(null);
+
+    api
+      .health()
+      .then(() => {
+        if (!cancelled) setBackendOnline(true);
+      })
+      .catch(() => {
+        if (!cancelled) setBackendOnline(false);
+      });
+
+    Promise.all([
+      api.datasetSummary(dataset),
+      api.facilities(dataset),
+      api.medicines(dataset),
+      api.forecasts(dataset, demandMultiplier),
+      api.expirySummary(dataset, demandMultiplier),
+      api.expiryBatches(dataset, demandMultiplier, { atRiskOnly: true }),
+      api.optimizerPlan(dataset, demandMultiplier),
+      api.explainPlan(dataset, demandMultiplier),
+    ])
+      .then(([sum, facs, meds, fcs, expSum, expBatches, optPlan, expPlan]) => {
+        if (cancelled) return;
+        setSummary(sum);
+        setFacilities(facs);
+        setMedicines(meds);
+        setForecasts(fcs);
+        setExpirySummary(expSum);
+        setAtRiskBatches(expBatches);
+        setPlan(optPlan);
+        setPlanExplanation(expPlan);
+        setBackendOnline(true);
+
+        setSelectedFacilityId((prev) =>
+          facs.some((f) => f.id === prev) ? prev : (facs[0]?.id ?? ""),
+        );
+        setSelectedMedicineId((prev) =>
+          meds.some((m) => m.id === prev) ? prev : (meds[0]?.id ?? ""),
+        );
+        setRecMedicineFilter((prev) =>
+          prev === "all" || meds.some((m) => m.id === prev) ? prev : "all",
+        );
+      })
+      .catch((err: Error) => {
+        if (cancelled) return;
+        setError(err.message);
+        setBackendOnline(false);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [dataset, demandMultiplier]);
+
+  const handleSelectPair = (facilityId: string, medicineId: string) => {
+    setSelectedFacilityId(facilityId);
+    setSelectedMedicineId(medicineId);
+    setTab("medicine");
+  };
+
+  const handleGoRecommendations = (medicineId?: string) => {
+    setRecMedicineFilter(medicineId ?? "all");
+    setTab("recommendations");
+  };
+
+  return (
+    <div className="app-shell">
+      <header className="topbar">
+        <div className="topbar-inner">
+          <div className="brand">
+            <div className="brand-mark">
+              <Activity size={20} />
+            </div>
+            <div>
+              <div className="brand-title">MediSync AI</div>
+              <div className="brand-sub">Predictive Medicine Redistribution &amp; Expiry Control</div>
+            </div>
+          </div>
+
+          <nav className="nav-tabs" aria-label="Primary views">
+            <button
+              type="button"
+              className={`nav-tab ${tab === "dashboard" ? "active" : ""}`}
+              onClick={() => setTab("dashboard")}
+            >
+              <LayoutDashboard size={16} /> Dashboard
+            </button>
+            <button
+              type="button"
+              className={`nav-tab ${tab === "medicine" ? "active" : ""}`}
+              onClick={() => setTab("medicine")}
+            >
+              <Pill size={16} /> Medicine Detail
+            </button>
+            <button
+              type="button"
+              className={`nav-tab ${tab === "recommendations" ? "active" : ""}`}
+              onClick={() => setTab("recommendations")}
+            >
+              <ClipboardList size={16} /> Recommendations
+              {plan && (
+                <span className="badge badge-surplus">{plan.proposal_count}</span>
+              )}
+            </button>
+          </nav>
+
+          <div className="controls-bar">
+            <div className="control-group" role="group" aria-label="Dataset selector">
+              <span className="control-label">Dataset</span>
+              <button
+                type="button"
+                className={`pill-btn ${dataset === "demo" ? "active" : ""}`}
+                onClick={() => setDataset("demo")}
+              >
+                Demo (3×3)
+              </button>
+              <button
+                type="button"
+                className={`pill-btn ${dataset === "network" ? "active" : ""}`}
+                onClick={() => setDataset("network")}
+              >
+                Network (12×18)
+              </button>
+            </div>
+
+            <div className="control-group" role="group" aria-label="Demand surge simulator">
+              <span className="control-label">Demand</span>
+              {MULTIPLIERS.map((mult) => (
+                <button
+                  key={mult}
+                  type="button"
+                  className={`pill-btn ${demandMultiplier === mult ? "active" : ""}`}
+                  onClick={() => setDemandMultiplier(mult)}
+                >
+                  {mult}×
+                </button>
+              ))}
+            </div>
+
+            <span className={`status-dot ${backendOnline ? "" : "offline"}`}>
+              {backendOnline ? "API Connected" : "API Offline"}
+            </span>
+          </div>
+        </div>
+      </header>
+
+      <main className="main-content">
+        {loading && (
+          <div className="loading-box">
+            Running demand forecasts, FEFO expiry simulation, and redistribution optimization for{" "}
+            <strong>{dataset}</strong>…
+          </div>
+        )}
+
+        {error && (
+          <div className="error-box">
+            <strong>Unable to load MediSync data:</strong> {error}. Ensure FastAPI is running on port 8000.
+          </div>
+        )}
+
+        {!loading && !error && summary && expirySummary && plan && planExplanation && (
+          <>
+            {tab === "dashboard" && (
+              <DashboardView
+                summary={summary}
+                facilities={facilities}
+                medicines={medicines}
+                forecasts={forecasts}
+                expirySummary={expirySummary}
+                atRiskBatches={atRiskBatches}
+                plan={plan}
+                planExplanation={planExplanation}
+                onSelectPair={handleSelectPair}
+                onGoRecommendations={() => handleGoRecommendations()}
+              />
+            )}
+
+            {tab === "medicine" && (
+              <MedicineDetailView
+                dataset={dataset}
+                demandMultiplier={demandMultiplier}
+                facilities={facilities}
+                medicines={medicines}
+                forecasts={forecasts}
+                selectedFacilityId={selectedFacilityId}
+                selectedMedicineId={selectedMedicineId}
+                onSelectPair={handleSelectPair}
+                onGoRecommendations={handleGoRecommendations}
+              />
+            )}
+
+            {tab === "recommendations" && (
+              <RecommendationsView
+                medicines={medicines}
+                plan={plan}
+                planExplanation={planExplanation}
+                medicineFilter={recMedicineFilter}
+                onMedicineFilterChange={setRecMedicineFilter}
+                onInspectPair={handleSelectPair}
+              />
+            )}
+          </>
+        )}
+      </main>
+    </div>
+  );
+}
+
+export default App;
