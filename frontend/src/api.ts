@@ -1,4 +1,6 @@
 import type {
+  ActorRole,
+  AuditLog,
   BatchExpiry,
   DatasetKey,
   DatasetSummary,
@@ -9,6 +11,7 @@ import type {
   PairExplanation,
   PlanExplanation,
   StockoutForecast,
+  TransferProposal,
 } from "./types";
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/$/, "") ?? "";
@@ -26,6 +29,26 @@ async function request<T>(path: string, params?: Record<string, string | number 
   if (!res.ok) {
     const detail = await res.text();
     throw new Error(`API ${res.status}: ${detail || res.statusText}`);
+  }
+  return res.json() as Promise<T>;
+}
+
+async function mutate<T>(path: string, method: "POST" | "PATCH", body: unknown): Promise<T> {
+  const res = await fetch(`${API_BASE}${path}`, {
+    method,
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) {
+    let msg = res.statusText;
+    try {
+      const parsed = (await res.json()) as { detail?: string };
+      if (parsed.detail) msg = parsed.detail;
+    } catch {
+      const text = await res.text();
+      if (text) msg = text;
+    }
+    throw new Error(msg);
   }
   return res.json() as Promise<T>;
 }
@@ -108,5 +131,54 @@ export const api = {
       dataset,
       demand_multiplier: demandMultiplier,
       use_llm: false,
+    }),
+
+  proposals: (
+    dataset: DatasetKey,
+    options?: { status?: string; medicineId?: string },
+  ) =>
+    request<TransferProposal[]>("/api/proposals", {
+      dataset,
+      status: options?.status,
+      medicine_id: options?.medicineId,
+    }),
+
+  syncProposals: (payload: {
+    dataset: DatasetKey;
+    medicine_id?: string;
+    demand_multiplier: number;
+    actor_name: string;
+    actor_role: ActorRole;
+  }) => mutate<TransferProposal[]>("/api/proposals/sync", "POST", payload),
+
+  editProposalQuantity: (
+    proposalId: string,
+    payload: { quantity: number; actor_name: string; actor_role: ActorRole; note?: string },
+  ) => mutate<TransferProposal>(`/api/proposals/${proposalId}/quantity`, "PATCH", payload),
+
+  approveProposal: (
+    proposalId: string,
+    payload: { actor_name: string; actor_role: ActorRole; note?: string },
+  ) => mutate<TransferProposal>(`/api/proposals/${proposalId}/approve`, "POST", payload),
+
+  rejectProposal: (
+    proposalId: string,
+    payload: { actor_name: string; actor_role: ActorRole; note?: string },
+  ) => mutate<TransferProposal>(`/api/proposals/${proposalId}/reject`, "POST", payload),
+
+  executeProposal: (
+    proposalId: string,
+    payload: { actor_name: string; actor_role: ActorRole; note?: string },
+  ) => mutate<TransferProposal>(`/api/proposals/${proposalId}/execute`, "POST", payload),
+
+  auditLogs: (
+    dataset: DatasetKey,
+    options?: { proposalId?: string; action?: string; limit?: number },
+  ) =>
+    request<AuditLog[]>("/api/audit", {
+      dataset,
+      proposal_id: options?.proposalId,
+      action: options?.action,
+      limit: options?.limit,
     }),
 };

@@ -312,3 +312,42 @@ export interface PairExplanation {
   procurement: ProcurementExplanation | null;
   llm_enhanced: boolean;
 }
+
+export type ProposalStatus = "pending" | "approved" | "rejected" | "executed";
+export type ActorRole = "Pharmacist" | "Admin" | "System";
+export type AuditAction = "proposed" | "approved" | "rejected" | "edited" | "executed";
+
+export interface AuditLog {
+  id: number;
+  dataset: string;
+  proposal_id: string | null;
+  action: AuditAction | string;
+  actor_role: ActorRole | string;
+  actor_name: string;
+  details: string;
+  previous_qty: number | null;
+  new_qty: number | null;
+  created_at: string;
+}
+
+export interface TransferProposal {
+  id: string;
+  dataset: string;
+  from_facility_id: string;
+  to_facility_id: string;
+  medicine_id: string;
+  batch_id: string | null;
+  quantity: number;
+  reason: string;
+  status: ProposalStatus | string;
+  confidence: string;
+  transit_days: number;
+  estimated_arrival_date: string | null;
+  recipient_stockout_date: string | null;
+  batch_expiry_date: string | null;
+  approved_by: string | null;
+  created_at: string;
+  updated_at: string;
+  explanation: TransferExplanation | null;
+  audit_logs: AuditLog[];
+}

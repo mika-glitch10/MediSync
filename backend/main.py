@@ -8,6 +8,7 @@ from backend.api.explain import router as explain_router
 from backend.api.forecast import router as forecast_router
 from backend.api.health import router as core_router
 from backend.api.optimizer import router as optimizer_router
+from backend.api.proposals import router as proposals_router
 from backend.config import settings
 from backend.database import Base, engine
 
@@ -37,3 +38,4 @@ app.include_router(forecast_router)
 app.include_router(expiry_router)
 app.include_router(optimizer_router)
 app.include_router(explain_router)
+app.include_router(proposals_router)

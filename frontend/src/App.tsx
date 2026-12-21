@@ -6,6 +6,7 @@ import { MedicineDetailView } from "./components/MedicineDetailView";
 import { RecommendationsView } from "./components/RecommendationsView";
 import type {
   ActiveTab,
+  AuditLog,
   BatchExpiry,
   DatasetKey,
   DatasetSummary,
@@ -15,6 +16,7 @@ import type {
   OptimizerPlan,
   PlanExplanation,
   StockoutForecast,
+  TransferProposal,
 } from "./types";
 
 const MULTIPLIERS = [0.75, 1.0, 1.25, 1.5, 2.0];
@@ -33,6 +35,9 @@ export function App() {
   const [atRiskBatches, setAtRiskBatches] = useState<BatchExpiry[]>([]);
   const [plan, setPlan] = useState<OptimizerPlan | null>(null);
   const [planExplanation, setPlanExplanation] = useState<PlanExplanation | null>(null);
+  const [proposals, setProposals] = useState<TransferProposal[]>([]);
+  const [auditLogs, setAuditLogs] = useState<AuditLog[]>([]);
+  const [refreshTick, setRefreshTick] = useState<number>(0);
 
   const [selectedFacilityId, setSelectedFacilityId] = useState<string>("");
   const [selectedMedicineId, setSelectedMedicineId] = useState<string>("");
@@ -64,8 +69,10 @@ export function App() {
       api.expiryBatches(dataset, demandMultiplier, { atRiskOnly: true }),
       api.optimizerPlan(dataset, demandMultiplier),
       api.explainPlan(dataset, demandMultiplier),
+      api.proposals(dataset),
+      api.auditLogs(dataset),
     ])
-      .then(([sum, facs, meds, fcs, expSum, expBatches, optPlan, expPlan]) => {
+      .then(([sum, facs, meds, fcs, expSum, expBatches, optPlan, expPlan, propRows, auditRows]) => {
         if (cancelled) return;
         setSummary(sum);
         setFacilities(facs);
@@ -75,6 +82,8 @@ export function App() {
         setAtRiskBatches(expBatches);
         setPlan(optPlan);
         setPlanExplanation(expPlan);
+        setProposals(propRows);
+        setAuditLogs(auditRows);
         setBackendOnline(true);
 
         setSelectedFacilityId((prev) =>
@@ -99,7 +108,16 @@ export function App() {
     return () => {
       cancelled = true;
     };
-  }, [dataset, demandMultiplier]);
+  }, [dataset, demandMultiplier, refreshTick]);
+
+  const refreshWorkflow = async () => {
+    const [propRows, auditRows] = await Promise.all([
+      api.proposals(dataset),
+      api.auditLogs(dataset),
+    ]);
+    setProposals(propRows);
+    setAuditLogs(auditRows);
+  };
 
   const handleSelectPair = (facilityId: string, medicineId: string) => {
     setSelectedFacilityId(facilityId);
@@ -240,12 +258,19 @@ export function App() {
 
             {tab === "recommendations" && (
               <RecommendationsView
+                dataset={dataset}
+                demandMultiplier={demandMultiplier}
+                facilities={facilities}
                 medicines={medicines}
                 plan={plan}
                 planExplanation={planExplanation}
+                proposals={proposals}
+                auditLogs={auditLogs}
                 medicineFilter={recMedicineFilter}
                 onMedicineFilterChange={setRecMedicineFilter}
                 onInspectPair={handleSelectPair}
+                onWorkflowUpdated={refreshWorkflow}
+                onInventoryMutated={() => setRefreshTick((t) => t + 1)}
               />
             )}
           </>

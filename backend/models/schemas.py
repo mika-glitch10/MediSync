@@ -89,7 +89,30 @@ class TransferProposalOut(BaseModel):
     approved_by: str | None
     created_at: datetime
     updated_at: datetime
+    explanation: "TransferExplanationOut | None" = None
     audit_logs: list[AuditLogOut] = []
+
+
+class ProposalSyncIn(BaseModel):
+    dataset: Literal["demo", "network"] = "demo"
+    medicine_id: str | None = None
+    demand_multiplier: float = Field(1.0, ge=0.25, le=3.0)
+    reference_date: date | None = None
+    actor_name: str = Field("Optimizer Engine", min_length=1, max_length=120)
+    actor_role: Literal["Pharmacist", "Admin", "System"] = "System"
+
+
+class ProposalActionIn(BaseModel):
+    actor_name: str = Field(..., min_length=1, max_length=120)
+    actor_role: Literal["Pharmacist", "Admin", "System"] = "Pharmacist"
+    note: str | None = None
+
+
+class ProposalEditQtyIn(BaseModel):
+    quantity: int = Field(..., gt=0)
+    actor_name: str = Field(..., min_length=1, max_length=120)
+    actor_role: Literal["Pharmacist", "Admin", "System"] = "Pharmacist"
+    note: str | None = None
 
 
 class DatasetSummaryOut(BaseModel):
