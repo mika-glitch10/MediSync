@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
-import { Activity, ClipboardList, LayoutDashboard, Pill } from "lucide-react";
+import { Activity, Bot, ClipboardList, Compass, LayoutDashboard, Pill } from "lucide-react";
 import { api } from "./api";
+import { AssistantDrawer } from "./components/AssistantDrawer";
 import { DashboardView } from "./components/DashboardView";
 import { MedicineDetailView } from "./components/MedicineDetailView";
+import { NetworkSimulatorView } from "./components/NetworkSimulatorView";
 import { RecommendationsView } from "./components/RecommendationsView";
 import type {
   ActiveTab,
@@ -12,6 +14,7 @@ import type {
   DatasetSummary,
   ExpirySummary,
   Facility,
+  FacilityDistance,
   Medicine,
   OptimizerPlan,
   PlanExplanation,
@@ -37,6 +40,8 @@ export function App() {
   const [planExplanation, setPlanExplanation] = useState<PlanExplanation | null>(null);
   const [proposals, setProposals] = useState<TransferProposal[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditLog[]>([]);
+  const [distances, setDistances] = useState<FacilityDistance[]>([]);
+  const [assistantOpen, setAssistantOpen] = useState<boolean>(false);
   const [refreshTick, setRefreshTick] = useState<number>(0);
 
   const [selectedFacilityId, setSelectedFacilityId] = useState<string>("");
@@ -71,8 +76,9 @@ export function App() {
       api.explainPlan(dataset, demandMultiplier),
       api.proposals(dataset),
       api.auditLogs(dataset),
+      api.distances(dataset),
     ])
-      .then(([sum, facs, meds, fcs, expSum, expBatches, optPlan, expPlan, propRows, auditRows]) => {
+      .then(([sum, facs, meds, fcs, expSum, expBatches, optPlan, expPlan, propRows, auditRows, distRows]) => {
         if (cancelled) return;
         setSummary(sum);
         setFacilities(facs);
@@ -84,6 +90,7 @@ export function App() {
         setPlanExplanation(expPlan);
         setProposals(propRows);
         setAuditLogs(auditRows);
+        setDistances(distRows);
         setBackendOnline(true);
 
         setSelectedFacilityId((prev) =>
@@ -169,6 +176,13 @@ export function App() {
                 <span className="badge badge-surplus">{plan.proposal_count}</span>
               )}
             </button>
+            <button
+              type="button"
+              className={`nav-tab ${tab === "simulator" ? "active" : ""}`}
+              onClick={() => setTab("simulator")}
+            >
+              <Compass size={16} /> Map &amp; Simulator
+            </button>
           </nav>
 
           <div className="controls-bar">
@@ -203,6 +217,14 @@ export function App() {
                 </button>
               ))}
             </div>
+
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              onClick={() => setAssistantOpen(true)}
+            >
+              <Bot size={15} /> Assistant
+            </button>
 
             <span className={`status-dot ${backendOnline ? "" : "offline"}`}>
               {backendOnline ? "API Connected" : "API Offline"}
@@ -273,9 +295,36 @@ export function App() {
                 onInventoryMutated={() => setRefreshTick((t) => t + 1)}
               />
             )}
+
+            {tab === "simulator" && (
+              <NetworkSimulatorView
+                dataset={dataset}
+                demandMultiplier={demandMultiplier}
+                onDemandMultiplierChange={setDemandMultiplier}
+                facilities={facilities}
+                medicines={medicines}
+                forecasts={forecasts}
+                expirySummary={expirySummary}
+                atRiskBatches={atRiskBatches}
+                plan={plan}
+                proposals={proposals}
+                distances={distances}
+                onSelectPair={handleSelectPair}
+                onGoRecommendations={() => handleGoRecommendations()}
+              />
+            )}
           </>
         )}
       </main>
+
+      <AssistantDrawer
+        open={assistantOpen}
+        onClose={() => setAssistantOpen(false)}
+        dataset={dataset}
+        demandMultiplier={demandMultiplier}
+        onNavigatePair={handleSelectPair}
+        onNavigateRecommendations={() => handleGoRecommendations()}
+      />
     </div>
   );
 }

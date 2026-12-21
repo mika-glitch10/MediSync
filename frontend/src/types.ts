@@ -1,5 +1,5 @@
 export type DatasetKey = "demo" | "network";
-export type ActiveTab = "dashboard" | "medicine" | "recommendations";
+export type ActiveTab = "dashboard" | "medicine" | "recommendations" | "simulator";
 
 export interface DatasetSummary {
   dataset: string;
@@ -350,4 +350,40 @@ export interface TransferProposal {
   updated_at: string;
   explanation: TransferExplanation | null;
   audit_logs: AuditLog[];
+}
+
+export interface FacilityDistance {
+  from_facility_id: string;
+  to_facility_id: string;
+  distance_km: number;
+  transport_hours: number;
+  transport_days: number;
+}
+
+export interface ExplanationCitation {
+  kind: string;
+  id: string;
+  label: string;
+  detail: string;
+}
+
+export interface AssistantMessage {
+  role: "user" | "assistant";
+  content: string;
+  intent?: string;
+  confidence?: string;
+  citations?: ExplanationCitation[];
+  suggested_followups?: string[];
+  llm_enhanced?: boolean;
+}
+
+export interface AssistantResponse {
+  dataset: string;
+  question: string;
+  intent: string;
+  answer: string;
+  confidence: string;
+  citations: ExplanationCitation[];
+  suggested_followups: string[];
+  llm_enhanced: boolean;
 }

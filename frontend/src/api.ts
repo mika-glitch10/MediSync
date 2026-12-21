@@ -1,11 +1,13 @@
 import type {
   ActorRole,
+  AssistantResponse,
   AuditLog,
   BatchExpiry,
   DatasetKey,
   DatasetSummary,
   ExpirySummary,
   Facility,
+  FacilityDistance,
   Medicine,
   OptimizerPlan,
   PairExplanation,
@@ -181,4 +183,15 @@ export const api = {
       action: options?.action,
       limit: options?.limit,
     }),
+
+  distances: (dataset: DatasetKey) =>
+    request<FacilityDistance[]>("/api/distances", { dataset }),
+
+  askAssistant: (payload: {
+    question: string;
+    dataset: DatasetKey;
+    demand_multiplier: number;
+    use_llm: boolean;
+    history: Array<{ role: string; content: string }>;
+  }) => mutate<AssistantResponse>("/api/explain/ask", "POST", payload),
 };
