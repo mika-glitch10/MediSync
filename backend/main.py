@@ -4,6 +4,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from backend.api.expiry import router as expiry_router
+from backend.api.explain import router as explain_router
 from backend.api.forecast import router as forecast_router
 from backend.api.health import router as core_router
 from backend.api.optimizer import router as optimizer_router
@@ -35,3 +36,4 @@ app.include_router(core_router)
 app.include_router(forecast_router)
 app.include_router(expiry_router)
 app.include_router(optimizer_router)
+app.include_router(explain_router)

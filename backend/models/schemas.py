@@ -1,5 +1,6 @@
 from datetime import date, datetime
-from pydantic import BaseModel, ConfigDict
+from typing import Literal
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class FacilityOut(BaseModel):
@@ -270,3 +271,142 @@ class OptimizerPlanOut(BaseModel):
     proposals: list[TransferRecommendationOut]
     rejected: list[TransferRecommendationOut]
     procurement: list[ProcurementRecommendationOut]
+
+
+class ExplanationFactorOut(BaseModel):
+    label: str
+    value: str
+    status: str  # positive | warning | blocking | info
+    detail: str
+
+
+class ConstraintCheckOut(BaseModel):
+    constraint: str
+    passed: bool
+    detail: str
+
+
+class AlternativeSummaryOut(BaseModel):
+    from_facility_id: str
+    from_facility_code: str
+    from_facility_name: str
+    reason_code: str
+    reason: str
+
+
+class TransferExplanationOut(BaseModel):
+    dataset: str
+    decision_index: int
+    rank: int
+    status: str  # proposed | rejected
+    reason_code: str
+    headline: str
+    summary: str
+    from_facility_id: str
+    from_facility_name: str
+    to_facility_id: str
+    to_facility_name: str
+    medicine_id: str
+    medicine_name: str
+    medicine_unit: str
+    batch_id: str | None = None
+    batch_number: str | None = None
+    quantity: int
+    confidence: str
+    confidence_rationale: str
+    counterfactual: str
+    key_factors: list[ExplanationFactorOut] = []
+    constraints_checked: list[ConstraintCheckOut] = []
+    alternatives_considered: list[AlternativeSummaryOut] = []
+    llm_enhanced: bool = False
+
+
+class ProcurementExplanationOut(BaseModel):
+    dataset: str
+    facility_id: str
+    facility_name: str
+    medicine_id: str
+    medicine_name: str
+    medicine_unit: str
+    urgency: str
+    reason_code: str
+    headline: str
+    summary: str
+    recommended_order_qty: int
+    order_by_date: date
+    estimated_cost: float
+    confidence: str
+    confidence_rationale: str
+    counterfactual: str
+    key_factors: list[ExplanationFactorOut] = []
+    llm_enhanced: bool = False
+
+
+class PlanExplanationOut(BaseModel):
+    dataset: str
+    anchor_date: date
+    executive_summary: str
+    transfer_explanations: list[TransferExplanationOut] = []
+    rejected_explanations: list[TransferExplanationOut] = []
+    procurement_explanations: list[ProcurementExplanationOut] = []
+    llm_enhanced: bool = False
+
+
+class PairExplanationOut(BaseModel):
+    dataset: str
+    facility_id: str
+    facility_code: str
+    facility_name: str
+    medicine_id: str
+    medicine_code: str
+    medicine_name: str
+    medicine_unit: str
+    criticality: str
+    current_stock: int
+    forecast_daily_demand: float
+    days_to_stockout: float | None
+    stock_status: str
+    risk_score: float
+    severity: str
+    estimated_units_wasted: int
+    estimated_value_at_risk: float
+    headline: str
+    summary: str
+    recommended_actions: list[str] = []
+    key_factors: list[ExplanationFactorOut] = []
+    inbound_transfers: list[TransferExplanationOut] = []
+    outbound_transfers: list[TransferExplanationOut] = []
+    procurement: ProcurementExplanationOut | None = None
+    llm_enhanced: bool = False
+
+
+class ExplanationCitationOut(BaseModel):
+    kind: str  # forecast | expiry | transfer | rejected | procurement | pair_risk
+    id: str
+    label: str
+    detail: str
+
+
+class AssistantMessageIn(BaseModel):
+    role: str
+    content: str
+
+
+class AssistantQueryIn(BaseModel):
+    question: str = Field(..., min_length=1)
+    dataset: Literal["demo", "network"] = "demo"
+    demand_multiplier: float = Field(1.0, ge=0.25, le=3.0)
+    reference_date: date | None = None
+    use_llm: bool = True
+    history: list[AssistantMessageIn] = []
+
+
+class AssistantResponseOut(BaseModel):
+    dataset: str
+    question: str
+    intent: str
+    answer: str
+    confidence: str
+    citations: list[ExplanationCitationOut] = []
+    suggested_followups: list[str] = []
+    llm_enhanced: bool = False
