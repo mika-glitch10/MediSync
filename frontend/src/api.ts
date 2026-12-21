@@ -194,4 +194,11 @@ export const api = {
     use_llm: boolean;
     history: Array<{ role: string; content: string }>;
   }) => mutate<AssistantResponse>("/api/explain/ask", "POST", payload),
+
+  resetDemo: () =>
+    mutate<{ status: string; summary: Record<string, Record<string, number>> }>(
+      "/api/demo/reset",
+      "POST",
+      {},
+    ),
 };

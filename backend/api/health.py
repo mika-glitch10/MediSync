@@ -3,6 +3,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from backend.database import get_db
+from backend.seed import seed_all
 from backend.models.entities import (
     Batch,
     ConsumptionLog,
@@ -24,6 +25,13 @@ router = APIRouter(prefix="/api", tags=["core"])
 @router.get("/health")
 def health_check():
     return {"status": "ok", "service": "MediSync AI"}
+
+
+@router.post("/demo/reset")
+def reset_demo_state(db: Session = Depends(get_db)):
+    """Reset database to fresh seeded demo and network datasets."""
+    summary = seed_all(db)
+    return {"status": "reset", "summary": summary}
 
 
 @router.get("/datasets/{dataset}/summary", response_model=DatasetSummaryOut)

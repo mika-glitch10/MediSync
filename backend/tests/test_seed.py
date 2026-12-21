@@ -1,8 +1,17 @@
 from sqlalchemy import create_engine, func
 from sqlalchemy.orm import sessionmaker
 
+from backend.api.health import reset_demo_state
 from backend.database import Base
-from backend.models.entities import Batch, ConsumptionLog, Facility, FacilityDistance, Medicine
+from backend.models.entities import (
+    AuditLog,
+    Batch,
+    ConsumptionLog,
+    Facility,
+    FacilityDistance,
+    Medicine,
+    TransferProposal,
+)
 from backend.seed import seed_all
 
 
@@ -63,3 +72,41 @@ def test_seed_demo_and_network_datasets():
         assert summary["network"]["medicines"] == 18
         assert summary["network"]["consumption_logs"] == 12 * 18 * 90
         assert summary["network"]["distances"] == 12 * 11
+
+
+def test_reset_demo_state_clears_proposals_and_restores_seed():
+    engine = create_engine("sqlite:///:memory:", future=True)
+    Base.metadata.create_all(bind=engine)
+    Session = sessionmaker(bind=engine, future=True)
+
+    with Session() as db:
+        seed_all(db)
+        db.add(
+            TransferProposal(
+                id="prop-temp-1",
+                dataset="demo",
+                from_facility_id="fac-b",
+                to_facility_id="fac-a",
+                medicine_id="med-x",
+                quantity=10,
+                reason="Test",
+                status="pending",
+            )
+        )
+        db.add(
+            AuditLog(
+                dataset="demo",
+                proposal_id="prop-temp-1",
+                action="proposed",
+                actor_role="System",
+                actor_name="Test",
+                details="Temp",
+            )
+        )
+        db.commit()
+
+        result = reset_demo_state(db)
+        assert result["status"] == "reset"
+        assert result["summary"]["demo"]["facilities"] == 3
+        assert db.query(TransferProposal).count() == 0
+        assert db.query(AuditLog).count() == 0

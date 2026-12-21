@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Activity, Bot, ClipboardList, Compass, LayoutDashboard, Pill } from "lucide-react";
+import { Activity, Bot, ClipboardList, Compass, LayoutDashboard, Pill, RotateCcw, Sparkles } from "lucide-react";
 import { api } from "./api";
 import { AssistantDrawer } from "./components/AssistantDrawer";
 import { DashboardView } from "./components/DashboardView";
@@ -42,6 +42,9 @@ export function App() {
   const [auditLogs, setAuditLogs] = useState<AuditLog[]>([]);
   const [distances, setDistances] = useState<FacilityDistance[]>([]);
   const [assistantOpen, setAssistantOpen] = useState<boolean>(false);
+  const [demoMode, setDemoMode] = useState<boolean>(false);
+  const [demoStep, setDemoStep] = useState<number>(1);
+  const [resettingDemo, setResettingDemo] = useState<boolean>(false);
   const [refreshTick, setRefreshTick] = useState<number>(0);
 
   const [selectedFacilityId, setSelectedFacilityId] = useState<string>("");
@@ -137,6 +140,44 @@ export function App() {
     setTab("recommendations");
   };
 
+  const handleResetDemo = async () => {
+    setResettingDemo(true);
+    try {
+      await api.resetDemo();
+      setDataset("demo");
+      setDemandMultiplier(1.0);
+      setRefreshTick((t) => t + 1);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setResettingDemo(false);
+    }
+  };
+
+  const runDemoStep = (step: number) => {
+    setDemoStep(step);
+    setDataset("demo");
+    if (step === 1) {
+      setDemandMultiplier(1.0);
+      setTab("dashboard");
+    } else if (step === 2) {
+      setDemandMultiplier(1.0);
+      setSelectedFacilityId("fac-a");
+      setSelectedMedicineId("med-x");
+      setTab("medicine");
+    } else if (step === 3) {
+      setDemandMultiplier(1.0);
+      setRecMedicineFilter("all");
+      setTab("recommendations");
+    } else if (step === 4) {
+      setDemandMultiplier(1.5);
+      setTab("simulator");
+    } else if (step === 5) {
+      setDemandMultiplier(1.0);
+      setAssistantOpen(true);
+    }
+  };
+
   return (
     <div className="app-shell">
       <header className="topbar">
@@ -220,6 +261,18 @@ export function App() {
 
             <button
               type="button"
+              className={`btn btn-sm ${demoMode ? "btn-primary" : ""}`}
+              onClick={() => {
+                const next = !demoMode;
+                setDemoMode(next);
+                if (next) runDemoStep(1);
+              }}
+            >
+              <Sparkles size={14} /> Demo Mode
+            </button>
+
+            <button
+              type="button"
               className="btn btn-primary btn-sm"
               onClick={() => setAssistantOpen(true)}
             >
@@ -232,6 +285,42 @@ export function App() {
           </div>
         </div>
       </header>
+
+      {demoMode && (
+        <div className="demo-bar" role="region" aria-label="Guided demo mode">
+          <div className="demo-bar-inner">
+            <div className="demo-steps">
+              <strong style={{ fontSize: "0.82rem", marginRight: 6 }}>Demo Walkthrough:</strong>
+              {[
+                { id: 1, label: "1. Risk Matrix" },
+                { id: 2, label: "2. Fac A × Med X Forecast" },
+                { id: 3, label: "3. Approve & Audit" },
+                { id: 4, label: "4. 1.5× Surge & Map" },
+                { id: 5, label: "5. AI Assistant" },
+              ].map((s) => (
+                <button
+                  key={s.id}
+                  type="button"
+                  className={`demo-step-btn ${demoStep === s.id ? "active" : ""}`}
+                  onClick={() => runDemoStep(s.id)}
+                >
+                  {s.label}
+                </button>
+              ))}
+            </div>
+
+            <button
+              type="button"
+              className="demo-step-btn"
+              disabled={resettingDemo}
+              onClick={handleResetDemo}
+            >
+              <RotateCcw size={12} style={{ verticalAlign: "middle", marginRight: 5 }} />
+              {resettingDemo ? "Resetting…" : "Reset Demo Data"}
+            </button>
+          </div>
+        </div>
+      )}
 
       <main className="main-content">
         {loading && (
